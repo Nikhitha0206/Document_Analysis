@@ -4,6 +4,10 @@ const fs = require("fs");
 const path = require("path");
 const { extractPdfText } = require("../services/pdfService");
 const { analyzeWithAI } = require("../services/aiService");
+const {
+  indexDocumentForChat,
+  askDocumentQuestion,
+} = require("../services/ragService");
 const router = express.Router();
 const uploadDir = path.join(__dirname, "../uploads");
 if (!fs.existsSync(uploadDir)) {
@@ -65,9 +69,18 @@ console.log("Text extracted successfully. Sending to AI...");
 
 const aiResult = await analyzeWithAI(pdfData.text);
 
+console.log("Creating RAG index for chatbot...");
+
+const ragData = await indexDocumentForChat(
+  pdfData.text,
+  req.file.originalname
+);
+
 return res.json({
   success: true,
   message: "PDF analyzed successfully.",
+  documentId: ragData.documentId,
+  chunkCount: ragData.chunkCount,
   fileInfo: {
     fileName: req.file.originalname,
     pages: pdfData.pages,
@@ -92,5 +105,39 @@ return res.json({
     }
   });
 });
+router.post("/chat", async (req, res) => {
+  try {
+    const { documentId, question } = req.body || {};
 
+    if (!documentId) {
+      return res.status(400).json({
+        success: false,
+        message: "documentId is required.",
+      });
+    }
+
+    if (!question) {
+      return res.status(400).json({
+        success: false,
+        message: "Question is required.",
+      });
+    }
+
+    const chatResult = await askDocumentQuestion({
+      documentId,
+      question,
+    });
+
+    return res.json({
+      success: true,
+      answer: chatResult.answer,
+      sources: chatResult.sources,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message || "Something went wrong while chatting with PDF.",
+    });
+  }
+});
 module.exports = router;

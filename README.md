@@ -39,6 +39,9 @@ PDF Insight AI is a personal full-stack AI project that allows users to upload a
 - Gemini API
 - dotenv
 - CORS
+- LangChain
+- MemoryVectorStore
+- Google Generative AI Embeddings
 
 ## Project Structure
 
@@ -65,3 +68,28 @@ pdf-insight-ai/
 │   └── server.js
 │
 └── README.md
+
+
+- Chat with uploaded PDF using LangChain RAG
+- Ask document-based questions
+- Retrieve relevant document chunks using embeddings
+- Show source snippets for chatbot answers
+
+
+## Chat with PDF using LangChain RAG
+
+This project includes a document chatbot using LangChain and RAG.
+
+RAG stands for Retrieval Augmented Generation. Instead of sending the full document to the AI every time, the backend splits the PDF text into smaller chunks, creates embeddings, stores them in an in-memory vector store, and retrieves only the most relevant chunks when the user asks a question.
+
+### RAG Flow
+
+```text
+User uploads PDF
+→ Backend extracts PDF text
+→ Text is split into chunks
+→ Chunks are converted into embeddings
+→ Chunks are stored in MemoryVectorStore
+→ User asks a question
+→ Relevant chunks are retrieved
+→ Gemini generates an answer using document context

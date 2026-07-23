@@ -14,3 +14,11 @@ export const analyzePdf = async (file: File) => {
 
   return response.data;
 };
+export const askPdfQuestion = async (documentId: string, question: string) => {
+  const response = await axios.post(`${API_BASE_URL}/chat`, {
+    documentId,
+    question,
+  });
+
+  return response.data;
+};

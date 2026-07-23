@@ -13,9 +13,14 @@ import {
   Home,
   History,
   Upload,
+  MessageCircle,
+Send,
+Bot,
+User,
+Loader2,
 } from "lucide-react";
-
-type TabType = "overview" | "details" | "faqs" | "diagrams" | "export";
+import { askPdfQuestion } from "../services/api";
+type TabType = "overview" | "details" | "faqs" | "diagrams" | "export"| "chat";
 
 function Dashboard() {
   const [activeTab, setActiveTab] = useState<TabType>("overview");
@@ -26,7 +31,27 @@ function Dashboard() {
     const storedResult = localStorage.getItem("pdfAnalysisResult");
     return storedResult ? JSON.parse(storedResult) : null;
   }, []);
-
+  const [chatQuestion, setChatQuestion] = useState("");
+const [isChatLoading, setIsChatLoading] = useState(false);
+const [chatMessages, setChatMessages] = useState<
+  {
+    role: "user" | "assistant";
+    content: string;
+    sources?: any[];
+  }[]
+>([]);
+const chatEndRef = useRef<HTMLDivElement | null>(null);
+const sampleQuestions = [
+  "What is this document about?",
+  "What are the key points?",
+  "Summarize this document.",
+  "What are the important skills or topics mentioned?",
+];
+useEffect(() => {
+  chatEndRef.current?.scrollIntoView({
+    behavior: "smooth",
+  });
+}, [chatMessages, isChatLoading]);
   if (!result) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
@@ -48,6 +73,7 @@ function Dashboard() {
   }
 
   const { fileInfo, analysis, faqs, mermaidDiagrams } = result;
+  const isChatAvailable = Boolean(result?.documentId);
   const filteredFaqs = (faqs || []).filter((faq: any) => {
   const searchText = faqSearch.toLowerCase();
 
@@ -110,7 +136,61 @@ const downloadFaqs = () => {
 
   downloadFile(faqText, `${getSafeFileName()}_faqs.txt`, "text/plain");
 };
+const handleAskQuestion = async () => {
+  if (!chatQuestion.trim()) return;
 
+  if (!result?.documentId) {
+    alert("Document chat is not available. Please upload and analyze the PDF again.");
+    return;
+  }
+
+  const userQuestion = chatQuestion.trim();
+
+  setChatMessages((prev) => [
+    ...prev,
+    {
+      role: "user",
+      content: userQuestion,
+    },
+  ]);
+
+  setChatQuestion("");
+  setIsChatLoading(true);
+
+  try {
+    const response = await askPdfQuestion(result.documentId, userQuestion);
+
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: response.answer,
+        sources: response.sources || [],
+      },
+    ]);
+  } catch (error: any) {
+    const message =
+      error.response?.data?.message ||
+      "Something went wrong while asking the document.";
+
+    setChatMessages((prev) => [
+      ...prev,
+      {
+        role: "assistant",
+        content: message,
+      },
+    ]);
+  } finally {
+    setIsChatLoading(false);
+  }
+};
+const handleSampleQuestion = (question: string) => {
+  setChatQuestion(question);
+};
+const clearChat = () => {
+  setChatMessages([]);
+  setChatQuestion("");
+};
 const downloadMermaid = () => {
   const mermaidText = (mermaidDiagrams || [])
     .map(
@@ -209,6 +289,11 @@ const downloadMermaid = () => {
             active={activeTab === "diagrams"}
             onClick={() => setActiveTab("diagrams")}
           />
+          <TabButton
+  label="Chat with PDF"
+  active={activeTab === "chat"}
+  onClick={() => setActiveTab("chat")}
+/>
           <TabButton
   label="Export"
   active={activeTab === "export"}
@@ -424,6 +509,155 @@ const downloadMermaid = () => {
             ))}
           </section>
         )}
+        {activeTab === "chat" && (
+  <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+    <div className="border-b border-slate-200 p-6">
+  <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="flex items-center gap-3">
+      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+        <MessageCircle size={23} />
+      </div>
+
+      <div>
+        <h3 className="text-xl font-bold text-slate-950">Chat with PDF</h3>
+        <p className="text-sm text-slate-500">
+          Ask questions based on the uploaded document.
+        </p>
+      </div>
+    </div>
+
+    {chatMessages.length > 0 && (
+      <button
+        onClick={clearChat}
+        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+      >
+        Clear Chat
+      </button>
+    )}
+  </div>
+</div>
+
+    <div className="min-h-[420px] space-y-5 p-6">
+      {chatMessages.length === 0 ? (
+        <div className="flex min-h-[300px] flex-col items-center justify-center text-center">
+          <Bot className="text-blue-600" size={48} />
+          <h4 className="mt-4 text-xl font-bold text-slate-950">
+            Ask anything from your PDF
+          </h4>
+          <p className="mt-2 max-w-md text-slate-500">
+            Example: What is this document about? What are the key points?
+            What skills are mentioned?
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+  {sampleQuestions.map((question, index) => (
+    <button
+      key={index}
+      onClick={() => handleSampleQuestion(question)}
+      className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100"
+    >
+      {question}
+    </button>
+  ))}
+</div>
+        </div>
+      ) : (
+        chatMessages.map((message, index) => (
+          <div
+            key={index}
+            className={`flex gap-3 ${
+              message.role === "user" ? "justify-end" : "justify-start"
+            }`}
+          >
+            {message.role === "assistant" && (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700">
+                <Bot size={18} />
+              </div>
+            )}
+
+            <div
+              className={`max-w-2xl rounded-2xl px-5 py-4 ${
+                message.role === "user"
+                  ? "bg-blue-600 text-white"
+                  : "bg-slate-100 text-slate-800"
+              }`}
+            >
+              <p className="whitespace-pre-wrap leading-7">{message.content}</p>
+
+              {message.sources && message.sources.length > 0 && (
+                <div className="mt-4 rounded-xl bg-white p-3 text-sm text-slate-600">
+                  <p className="mb-2 font-semibold text-slate-800">
+                    Source snippets:
+                  </p>
+
+                  <div className="space-y-2">
+                    {message.sources.map((source: any, sourceIndex: number) => (
+                      <div
+                        key={sourceIndex}
+                        className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+                      >
+                        <p className="font-medium">
+                          Chunk {source.chunkIndex}
+                        </p>
+                        <p className="mt-1 text-xs leading-5">
+                          {source.preview}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {message.role === "user" && (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-700">
+                <User size={18} />
+              </div>
+            )}
+          </div>
+        ))
+      )}
+
+      {isChatLoading && (
+        <div className="flex items-center gap-3 text-blue-700">
+          <Loader2 className="animate-spin" size={20} />
+          <p className="font-medium">Searching document...</p>
+        </div>
+      )}
+      <div ref={chatEndRef} />
+    </div>
+
+    <div className="border-t border-slate-200 p-5">
+      <div className="flex gap-3">
+        <input
+          type="text"
+          value={chatQuestion}
+          disabled={!isChatAvailable || isChatLoading}
+          onChange={(e) => setChatQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              handleAskQuestion();
+            }
+          }}
+          placeholder="Ask a question from this PDF..."
+          className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-blue-400 focus:bg-white"
+        />
+
+        <button
+          onClick={handleAskQuestion}
+          disabled={!isChatAvailable || !chatQuestion.trim() || isChatLoading}
+          className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+        >
+          {isChatLoading ? (
+            <Loader2 className="animate-spin" size={18} />
+          ) : (
+            <Send size={18} />
+          )}
+          Ask
+        </button>
+      </div>
+    </div>
+  </section>
+)}
     {activeTab === "export" && (
   <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
     <ExportCard
@@ -455,15 +689,7 @@ const downloadMermaid = () => {
     />
   </section>
 )}
-        <div className="mt-10 flex justify-end">
-          <button
-            onClick={() => copyText(JSON.stringify(result, null, 2))}
-            className="flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 font-semibold text-white hover:bg-blue-700"
-          >
-            <Download size={18} />
-            Copy Full Result
-          </button>
-        </div>
+        
       </main>
     </div>
   );
@@ -633,4 +859,5 @@ function ExportCard({
     </div>
   );
 }
+
 export default Dashboard;
