@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { FileText, Upload, Brain, HelpCircle, Workflow } from "lucide-react";
+import { FileText, Upload, Brain, HelpCircle, Workflow ,MessageCircle,} from "lucide-react";
 
 function Home() {
   return (
@@ -72,7 +72,7 @@ function Home() {
           </div>
         </section>
 
-        <section className="mt-20 grid gap-6 md:grid-cols-3">
+        <section className="mt-20 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           <FeatureCard
             icon={<Brain size={24} />}
             title="Document Analysis"
@@ -90,6 +90,11 @@ function Home() {
             title="Mermaid Diagrams"
             description="Create flowcharts, process diagrams, and concept maps."
           />
+          <FeatureCard
+  icon={<MessageCircle size={24} />}
+  title="Chat with PDF"
+  description="Ask questions from the uploaded document using LangChain RAG."
+/>
         </section>
       </main>
     </div>
